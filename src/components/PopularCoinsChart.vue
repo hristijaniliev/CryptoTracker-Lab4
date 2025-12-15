@@ -10,8 +10,8 @@ const coinsStore = useCoinsStore();
 
 const topCoins = computed(() => {
   return [...coinsStore.coinDataTop50]
-    .sort((a, b) => parseFloat(b.volumeUsd24Hr) - parseFloat(a.volumeUsd24Hr))
-    .slice(0, 4);
+      .sort((a, b) => parseFloat(b.volumeUsd24Hr) - parseFloat(a.volumeUsd24Hr))
+      .slice(0, 4);
 });
 
 const coinColors2 = ref({});
@@ -22,7 +22,16 @@ const colors = [
   "rgba(255, 206, 86, 0.5)",
 ];
 
+// ✅ NEW: State for selected time interval
 const selectedCoinData = ref("1DAY");
+
+// ✅ NEW: Available time interval options
+const timeIntervalOptions = [
+  { value: "1DAY", label: "1 Hour" },
+  { value: "7DAY", label: "1 Week" },
+  { value: "1MTH", label: "1 Month" },
+];
+
 const chartData = ref({});
 
 const chartOptions = {
@@ -52,6 +61,7 @@ const chartOptions = {
 const fetchChartData = async () => {
   for (const coin of topCoins.value) {
     try {
+      // ✅ UPDATED: Uses selectedCoinData.value from dropdown
       const response = await ChartService.getChart(coin.id, selectedCoinData.value);
 
       const chartArray = response.data?.data;
@@ -82,6 +92,14 @@ const fetchChartData = async () => {
       console.error("Error fetching chart data for " + coin.id, error);
     }
   }
+};
+
+// ✅ NEW: Handle dropdown change event
+const handleIntervalChange = async () => {
+  // Clear previous chart data
+  chartData.value = {};
+  // Fetch new data with selected interval
+  await fetchChartData();
 };
 
 onMounted(() => {
@@ -119,12 +137,30 @@ function formatPrice(price) {
       Today's most popular coins chart
     </h1>
 
+    <!-- ✅ NEW: Dropdown selector for time intervals -->
+    <div className="w-full flex justify-center mb-6">
+      <label for="timeInterval" className="text-white font-bold mr-4 flex items-center">
+        Select Time Interval:
+      </label>
+      <select
+          id="timeInterval"
+          v-model="selectedCoinData"
+          @change="handleIntervalChange"
+          className="bg-[#360750] text-white px-4 py-2 rounded-[8px] border border-[#F46D22] cursor-pointer font-semibold hover:bg-[#F46D22] transition-colors"
+      >
+        <option v-for="option in timeIntervalOptions" :key="option.value" :value="option.value">
+          {{ option.label }}
+        </option>
+      </select>
+    </div>
+
+    <!-- Chart display for each coin -->
     <div v-for="coin in topCoins" :key="coin.id" className="w-[45%] mb-6">
       <h2 class="text-white font-bold text-center mb-2">{{ coin.symbol }} Price</h2>
       <Line
-        v-if="chartData[coin.id] && chartData[coin.id].labels.length > 0"
-        :data="chartData[coin.id]"
-        :options="chartOptions"
+          v-if="chartData[coin.id] && chartData[coin.id].labels.length > 0"
+          :data="chartData[coin.id]"
+          :options="chartOptions"
       />
       <p v-else class="text-white text-center">
         Error fetching chart data for {{ coin.symbol }}
